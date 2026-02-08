@@ -1,23 +1,50 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageSquare, X, Send, Sparkles } from 'lucide-react';
+import { callChatbot } from '../utils/api';
+
 
 export const Chatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState<{role: 'ai' | 'user', text: string}[]>([
     { role: 'ai', text: "Hi! I'm your health assistant. How are you feeling today?" }
   ]);
   const [input, setInput] = useState('');
 
-  const handleSend = () => {
-    if (!input.trim()) return;
-    setMessages(prev => [...prev, { role: 'user', text: input }]);
+  const handleSend = async () => {
+    if (!input.trim() || isLoading) return;
+
+    const userText = input.trim();
+    const nextMessages = [...messages, { role: 'user' as const, text: userText }];
+
+    setMessages(nextMessages);
     setInput('');
-    // Mock response
-    setTimeout(() => {
-      setMessages(prev => [...prev, { role: 'ai', text: "I'm listening. That's a valid feeling to have. Would you like to talk more about that or focus on a grounding exercise?" }]);
-    }, 1000);
+    setIsLoading(true);
+
+    try {
+      const res = await callChatbot({
+        messages: nextMessages,
+        system:
+          "You are a supportive health assistant. Be empathetic, non-judgmental, and practical. " +
+          "If the user mentions disordered eating or distress, encourage seeking professional support.",
+        model: 'gemini-2.5-flash',
+        temperature: 0.7,
+        maxOutputTokens: 300,
+      });
+
+      setMessages((prev) => [...prev, { role: 'ai', text: res.text || "I'm here with you. Tell me a bit more." }]);
+    } catch (e: any) {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'ai', text: "Sorry—I'm having trouble responding right now. Please try again." },
+      ]);
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+    }
   };
+
 
   return (
     <>
@@ -87,9 +114,10 @@ export const Chatbot = () => {
                   placeholder="Type a message..."
                   className="flex-1 bg-white border border-gray-100 rounded-full px-5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#B9CBD9]/50"
                 />
-                <button 
+                <button
                   onClick={handleSend}
-                  className="w-10 h-10 bg-[#B9CBD9] text-white rounded-full flex items-center justify-center shadow-md active:scale-90 transition-transform"
+                  disabled={isLoading}
+                  className="w-10 h-10 bg-[#B9CBD9] text-white rounded-full flex items-center justify-center shadow-md active:scale-90 transition-transform disabled:opacity-60 disabled:active:scale-100"
                 >
                   <Send size={18} />
                 </button>

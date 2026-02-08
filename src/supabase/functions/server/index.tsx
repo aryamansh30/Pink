@@ -7,7 +7,14 @@ import * as kv from './kv_store.tsx'
 const app = new Hono()
 
 app.use('*', logger(console.log))
-app.use('*', cors())
+app.use(
+  '*',
+  cors({
+    origin: '*',
+    allowHeaders: ['authorization', 'x-client-info', 'apikey', 'content-type'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+  })
+)
 
 const PREFIX = '/make-server-49c1fd0b'
 
@@ -81,6 +88,68 @@ app.get(`${PREFIX}/today`, async (c) => {
   
   return c.json({ checkin, profile, plan })
 })
+
+// ADD THIS ROUTE
+app.post(`${PREFIX}/chat`, async (c) => {
+  const apiKey = Deno.env.get('GEMINI_API_KEY')
+  if (!apiKey) return c.json({ error: 'Missing GEMINI_API_KEY' }, 500)
+
+  const body = await c.req.json().catch(() => ({} as any))
+
+  // Accept { prompt } OR { messages: [{ role: 'user'|'ai', text: string }] }
+  const model = body.model || 'gemini-2.5-flash'
+  const system = typeof body.system === 'string' ? body.system : undefined
+
+  const messages = Array.isArray(body.messages) ? body.messages : null
+  const prompt = typeof body.prompt === 'string' ? body.prompt : null
+
+  const contents =
+    messages?.map((m: any) => ({
+      role: m.role === 'ai' ? 'model' : (m.role || 'user'),
+      parts: [{ text: String(m.text ?? '') }],
+    })) ??
+    (prompt ? [{ role: 'user', parts: [{ text: prompt }] }] : [])
+
+  if (!contents.length) {
+    return c.json({ error: 'Provide {prompt} or {messages:[{role,text}]}' }, 400)
+  }
+
+  // Gemini REST generateContent endpoint :contentReference[oaicite:2]{index=2}
+  const endpoint =
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent` +
+    `?key=${encodeURIComponent(apiKey)}`
+
+  const geminiRes = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents,
+      ...(system
+        ? { systemInstruction: { role: 'user', parts: [{ text: system }] } }
+        : {}),
+      generationConfig: {
+        temperature: typeof body.temperature === 'number' ? body.temperature : 0.7,
+        maxOutputTokens: typeof body.maxOutputTokens === 'number' ? body.maxOutputTokens : 512,
+      },
+    }),
+  })
+
+  const data = await geminiRes.json().catch(() => ({}))
+  if (!geminiRes.ok) {
+    return c.json(
+      { error: 'Gemini API error', status: geminiRes.status, details: data },
+      502
+    )
+  }
+
+  const text =
+    (data?.candidates?.[0]?.content?.parts || [])
+      .map((p: any) => p?.text ?? '')
+      .join('') || ''
+
+  return c.json({ text })
+})
+
 
 app.post(`${PREFIX}/meals`, async (c) => {
   const userId = await getUserId(c.req)
