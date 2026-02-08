@@ -15,6 +15,7 @@ import {
   X,
   Plus
 } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 
@@ -34,6 +35,61 @@ export const TodayView = ({
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const [calorieCheckInDismissed, setCalorieCheckInDismissed] = useState(false);
+  const [chatNowOpen, setChatNowOpen] = useState(false);
+  const [chatNowMessages, setChatNowMessages] = useState<{ role: 'ai' | 'user'; text: string }[]>([
+    {
+      role: 'ai',
+      text: "Hey—I've noticed you haven’t logged meals in a bit. No pressure at all. Are you just taking a break from tracking, or has eating felt hard lately?",
+    },
+  ]);
+  const [chatNowInput, setChatNowInput] = useState('');
+
+  const handleChatNowSend = () => {
+    if (!chatNowInput.trim()) return;
+
+    const userText = chatNowInput;
+    setChatNowInput('');
+    setChatNowMessages((prev) => [...prev, { role: 'user', text: userText }]);
+
+    // simple “2-3 question” flow (mock logic — you can replace with your API later)
+    setTimeout(() => {
+      setChatNowMessages((prev) => {
+        const userCount = prev.filter((m) => m.role === 'user').length;
+
+        if (userCount === 1) {
+          return [
+            ...prev,
+            {
+              role: 'ai',
+              text: "Thanks for telling me. When tracking stops, it can mean a lot of different things. What’s been the biggest reason—busy, forgetting, feeling overwhelmed, or something else?",
+            },
+          ];
+        }
+
+        if (userCount === 2) {
+          return [
+            ...prev,
+            {
+              role: 'ai',
+              text: "That makes sense. One more thing—how has your appetite or mood been lately (more stressed, anxious, numb, or about the same)?",
+            },
+          ];
+        }
+
+        // after 2–3 questions
+        return [
+          ...prev,
+          {
+            role: 'ai',
+            text:
+              "I really appreciate you sharing this with me. If this has been feeling heavy or getting in the way of eating consistently, it might help to talk with someone supportive—" +
+              "like a **nutritionist** for practical food support, or a **therapist** for the emotional side. If you want, I can help you think through which would feel safer to start with.",
+          },
+        ];
+      });
+    }, 700);
+  };
+
 
   // Simple calendar generator for the current month
   const today = new Date();
@@ -217,7 +273,8 @@ export const TodayView = ({
           <p className="text-sm opacity-80 leading-relaxed">
             You haven't tracked in a few days—how are you holding up? Let's check in on your peace.
           </p>
-          <button className="w-full bg-white text-[#333333] py-4 rounded-2xl font-black uppercase tracking-widest text-xs active:scale-95 transition-transform">
+          <button onClick={() => setChatNowOpen(true)}
+            className="w-full bg-white text-[#333333] py-4 rounded-2xl font-black uppercase tracking-widest text-xs active:scale-95 transition-transform">
             Chat now
           </button>
         </div>
@@ -428,6 +485,85 @@ export const TodayView = ({
           </div>
         )}
       </AnimatePresence>
+
+      {/* Chat Now Modal (separate from global Chatbot) */}
+      <AnimatePresence>
+        {chatNowOpen && (
+          <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setChatNowOpen(false)}
+              className="absolute inset-0 bg-black/20 backdrop-blur-sm"
+            />
+
+            <motion.div
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              className="bg-white w-full max-w-md h-[70vh] rounded-[32px] shadow-2xl relative overflow-hidden flex flex-col"
+            >
+              {/* Header */}
+              <div className="bg-[#B9CBD9] p-6 text-white flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <div className="bg-white/20 p-2 rounded-full">
+                    <Sparkles size={18} />
+                  </div>
+                  <div>
+                    <h3 className="font-bold">Health Assistant</h3>
+                    <p className="text-[10px] uppercase tracking-widest font-black opacity-70">
+                      Check-in
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setChatNowOpen(false)}
+                  className="bg-white/20 p-1.5 rounded-full"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Messages */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                {chatNowMessages.map((m, i) => (
+                  <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      className={`max-w-[80%] p-4 rounded-2xl text-sm ${m.role === 'user'
+                        ? 'bg-[#B9CBD9] text-white rounded-tr-none'
+                        : 'bg-gray-100 text-gray-700 rounded-tl-none'
+                        }`}
+                    >
+                      {m.text}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Input */}
+              <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex gap-2">
+                <input
+                  type="text"
+                  value={chatNowInput}
+                  onChange={(e) => setChatNowInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleChatNowSend()}
+                  placeholder="Type a message..."
+                  className="flex-1 bg-white border border-gray-100 rounded-full px-5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#B9CBD9]/50"
+                />
+                <button
+                  onClick={handleChatNowSend}
+                  className="w-10 h-10 bg-[#B9CBD9] text-white rounded-full flex items-center justify-center shadow-md active:scale-90 transition-transform"
+                >
+                  <Send size={18} />
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
     </div>
   );
 };
