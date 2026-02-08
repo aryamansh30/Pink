@@ -4,6 +4,8 @@ import { AuthScreen } from './components/onboarding/AuthScreen';
 import { SignUpSteps } from './components/onboarding/SignUpSteps';
 import { OnboardingComplete } from './components/onboarding/OnboardingComplete';
 import MainApp from './components/MainApp';
+import { SupportView } from './components/SupportView';
+
 
 export const router = createBrowserRouter([
   {
@@ -21,6 +23,10 @@ export const router = createBrowserRouter([
   {
     path: '/onboarding-complete',
     Component: OnboardingComplete,
+  },
+  {
+    path: '/support',          
+    Component: SupportView,
   },
   {
     path: '/',

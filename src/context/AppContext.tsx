@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
+export type AppMode = "standard" | "nourish";
+
 interface UserProfile {
   name: string;
   tone: "gentle" | "direct" | "encouraging";
@@ -10,7 +12,9 @@ interface UserProfile {
 interface MealEntry {
   id: string;
   text: string;
-  nutrition: {
+
+  // ✅ make optional so Nourish logs can exist without numbers
+  nutrition?: {
     calories: number;
     protein: number;
     carbs: number;
@@ -19,11 +23,20 @@ interface MealEntry {
     sugar: number;
     sodium: number;
   };
+
+  // optional but useful
+  mode?: AppMode;
+
   timestamp: string;
 }
 
 interface AppState {
+  // ✅ new canonical mode
+  mode: AppMode;
+
+  // ✅ keep old boolean so existing UI doesn't break
   nourishMode: boolean;
+
   user: UserProfile;
   checkInDone: boolean;
   history: Record<string, { meals: MealEntry[]; mood?: string }>;
@@ -31,7 +44,18 @@ interface AppState {
 
 interface AppContextType {
   state: AppState;
+
+  // ✅ new API
+  mode: AppMode;
+  setMode: (m: AppMode) => void;
+
+  nourishCaloriesUnlocked: boolean;
+  unlockNourishCalories: () => void;
+  resetNourishCaloriesUnlock: () => void;
+
+  // ✅ keep old API for compatibility (optional)
   setNourishMode: (val: boolean) => void;
+
   setCheckInDone: (val: boolean) => void;
   addMeal: (date: string, meal: MealEntry) => void;
 }
@@ -50,7 +74,6 @@ const getSavedNourishMode = (): boolean | null => {
 };
 
 export const AppProvider = ({ children }: { children: ReactNode }) => {
-  // define your user defaults once (so we can use it for initial nourish fallback)
   const defaultUser: UserProfile = {
     name: "Alex",
     tone: "gentle",
@@ -58,10 +81,16 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     goals: ["Mindful eating", "Reduced food noise"],
   };
 
+  const [nourishCaloriesUnlocked, setNourishCaloriesUnlocked] = useState(false);
+
   const [state, setState] = useState<AppState>(() => {
     const saved = typeof window !== "undefined" ? getSavedNourishMode() : null;
+    const shouldNourish = saved ?? defaultUser.nourishModeDefault;
+
     return {
-      nourishMode: saved ?? defaultUser.nourishModeDefault,
+      mode: shouldNourish ? "nourish" : "standard",
+      nourishMode: shouldNourish,
+
       user: defaultUser,
       checkInDone: false,
       history: {
@@ -80,6 +109,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
                 sugar: 4,
                 sodium: 300,
               },
+              mode: "standard",
               timestamp: "2026-02-06T09:00:00Z",
             },
           ],
@@ -89,22 +119,36 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     };
   });
 
-  // ✅ THIS is where you set the theme attribute on <html>
-  useEffect(() => {
-    const root = document.documentElement; // <html>
+  // ✅ Canonical setter: entering nourish always hides calories again
+  const setMode = (m: AppMode) => {
+    setState((prev) => ({
+      ...prev,
+      mode: m,
+      nourishMode: m === "nourish",
+    }));
 
-    if (state.nourishMode) root.dataset.mode = "nourish";
+    if (m === "nourish") setNourishCaloriesUnlocked(false);
+  };
+
+  // keep old setter (so existing code keeps working)
+  const setNourishMode = (val: boolean) => setMode(val ? "nourish" : "standard");
+
+  const unlockNourishCalories = () => setNourishCaloriesUnlocked(true);
+  const resetNourishCaloriesUnlock = () => setNourishCaloriesUnlocked(false);
+
+  // set theme attribute on <html> + persist
+  useEffect(() => {
+    const root = document.documentElement;
+
+    if (state.mode === "nourish") root.dataset.mode = "nourish";
     else delete root.dataset.mode;
 
     try {
-      localStorage.setItem("nourishMode", state.nourishMode ? "1" : "0");
+      localStorage.setItem("nourishMode", state.mode === "nourish" ? "1" : "0");
     } catch {
-      // ignore storage errors (private mode, blocked, etc.)
+      // ignore
     }
-  }, [state.nourishMode]);
-
-  const setNourishMode = (val: boolean) =>
-    setState((prev) => ({ ...prev, nourishMode: val }));
+  }, [state.mode]);
 
   const setCheckInDone = (val: boolean) =>
     setState((prev) => ({ ...prev, checkInDone: val }));
@@ -126,7 +170,22 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AppContext.Provider value={{ state, setNourishMode, setCheckInDone, addMeal }}>
+    <AppContext.Provider
+      value={{
+        state,
+
+        mode: state.mode,
+        setMode,
+
+        nourishCaloriesUnlocked,
+        unlockNourishCalories,
+        resetNourishCaloriesUnlock,
+
+        setNourishMode,
+        setCheckInDone,
+        addMeal,
+      }}
+    >
       {children}
     </AppContext.Provider>
   );

@@ -16,6 +16,16 @@ const AppContent = () => {
   const [activeTab, setActiveTab] = useState('today');
   const [giveUpModalOpen, setGiveUpModalOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const ce = e as CustomEvent<{ tab: string }>;
+      if (ce.detail?.tab) setActiveTab(ce.detail.tab);
+    };
+
+    window.addEventListener("pink:setTab", handler as EventListener);
+    return () => window.removeEventListener("pink:setTab", handler as EventListener);
+  }, []);
+
   React.useEffect(() => {
     console.log("chatOpen:", chatOpen);
   }, [chatOpen]);

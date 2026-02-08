@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import NourishCaloriesGate from "./NourishCaloriesGate";
 import { useAppContext } from '../context/AppContext';
 import {
   Sparkles,
@@ -403,7 +404,13 @@ export const TodayView = ({
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="text-sm font-black text-[#B9CBD9]">{m.nutrition.calories} kcal</p>
+                            {m.nutrition?.calories != null ? (
+                              <NourishCaloriesGate comfortingMessage="If seeing numbers feels heavy today, it’s okay to skip them.">
+                                <p className="text-sm font-black text-[#B9CBD9]">{m.nutrition.calories} kcal</p>
+                              </NourishCaloriesGate>
+                            ) : (
+                              <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Logged</p>
+                            )}
                           </div>
                         </div>
                       ))
