@@ -4,9 +4,16 @@ import { logger } from 'npm:hono/logger'
 import { createClient } from 'npm:@supabase/supabase-js'
 import * as kv from './kv_store.tsx'
 
-const app = new Hono()
+// IMPORTANT: Supabase Functions routing prefixes paths with the function name.
+// Requests to:
+//   /functions/v1/make-server-49c1fd0b/chat
+// are seen by the function as:
+//   /make-server-49c1fd0b/chat
+// So we set a basePath to match that.
+const FUNCTION_NAME = 'make-server-49c1fd0b'
+const app = new Hono().basePath(`/${FUNCTION_NAME}`)
 
-app.use('*', logger(console.log))
+app.use('*', logger())
 app.use(
   '*',
   cors({
@@ -16,81 +23,117 @@ app.use(
   })
 )
 
-const PREFIX = '/make-server-49c1fd0b'
+// Explicit OPTIONS handler (helps avoid 404 on preflight in some setups)
+app.options('*', (c) => c.text('', 204))
 
-// Routes
-app.get(`${PREFIX}/health`, (c) => c.json({ ok: true }))
+// Make errors obvious (instead of silent 404/500s)
+app.onError((err, c) => {
+  console.error('Unhandled error:', err)
+  return c.json(
+    {
+      error: 'Internal Server Error',
+      message: err?.message ?? String(err),
+      path: c.req.path,
+      method: c.req.method,
+    },
+    500
+  )
+})
 
-// Auth Signup
-app.post(`${PREFIX}/signup`, async (c) => {
+// Loud not-found to debug path mismatches quickly
+app.notFound((c) => {
+  return c.text(`No route: ${c.req.method} ${c.req.path}`, 404)
+})
+
+/* -----------------------------
+ * Routes
+ * ----------------------------- */
+
+app.get('/health', (c) => c.json({ ok: true }))
+
+const BUILD_ID = 'build-2026-02-07-chat-01'
+app.get('/__version', (c) => c.json({ ok: true, build: BUILD_ID }))
+app.get('/__routes', (c) =>
+  c.json(app.routes.map((r) => ({ method: r.method, path: r.path })))
+)
+
+// Auth Signup (Admin)
+app.post('/signup', async (c) => {
   const { email, password, name } = await c.req.json()
+
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
   )
-  
+
   const { data, error } = await supabase.auth.admin.createUser({
     email,
     password,
     user_metadata: { name },
-    email_confirm: true
+    email_confirm: true,
   })
 
   if (error) return c.json({ error: error.message }, 400)
-  
+
   // Initialize Profile
   const profile = {
     userId: data.user.id,
     name,
     tone: 'gentle',
     nourishModeDefault: false,
-    goals: []
+    goals: [],
   }
   await kv.set(`profile:${data.user.id}`, profile)
-  
+
   return c.json({ user: data.user })
 })
 
-// Protected routes middleware helper
+// Protected routes helper
 const getUserId = async (req: any) => {
-  const accessToken = req.header('Authorization')?.split(' ')[1]
+  const authHeader = req.header('Authorization') || req.header('authorization')
+  const accessToken = authHeader?.startsWith('Bearer ')
+    ? authHeader.split(' ')[1]
+    : null
   if (!accessToken) return null
-  
+
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_ANON_KEY')!
   )
-  const { data: { user } } = await supabase.auth.getUser(accessToken)
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser(accessToken)
+
   return user?.id || null
 }
 
-app.get(`${PREFIX}/profile`, async (c) => {
+app.get('/profile', async (c) => {
   const userId = await getUserId(c.req)
   if (!userId) return c.json({ error: 'Unauthorized' }, 401)
-  
+
   const profile = await kv.get(`profile:${userId}`)
   return c.json(profile || {})
 })
 
-app.get(`${PREFIX}/today`, async (c) => {
+app.get('/today', async (c) => {
   const userId = await getUserId(c.req)
   if (!userId) return c.json({ error: 'Unauthorized' }, 401)
-  
+
   const date = c.req.query('date') || new Date().toISOString().split('T')[0]
   const checkin = await kv.get(`checkin:${userId}:${date}`)
   const profile = await kv.get(`profile:${userId}`)
-  
+
   // Mock AI Plan for now
   const plan = {
-    message: "Focus on feeling safe and satisfied today.",
-    steps: ["Protein-rich breakfast", "10m grounding ritual"]
+    message: 'Focus on feeling safe and satisfied today.',
+    steps: ['Protein-rich breakfast', '10m grounding ritual'],
   }
-  
+
   return c.json({ checkin, profile, plan })
 })
 
-// ADD THIS ROUTE
-app.post(`${PREFIX}/chat`, async (c) => {
+app.post('/chat', async (c) => {
   const apiKey = Deno.env.get('GEMINI_API_KEY')
   if (!apiKey) return c.json({ error: 'Missing GEMINI_API_KEY' }, 500)
 
@@ -105,7 +148,7 @@ app.post(`${PREFIX}/chat`, async (c) => {
 
   const contents =
     messages?.map((m: any) => ({
-      role: m.role === 'ai' ? 'model' : (m.role || 'user'),
+      role: m.role === 'ai' ? 'model' : m.role || 'user',
       parts: [{ text: String(m.text ?? '') }],
     })) ??
     (prompt ? [{ role: 'user', parts: [{ text: prompt }] }] : [])
@@ -114,7 +157,6 @@ app.post(`${PREFIX}/chat`, async (c) => {
     return c.json({ error: 'Provide {prompt} or {messages:[{role,text}]}' }, 400)
   }
 
-  // Gemini REST generateContent endpoint :contentReference[oaicite:2]{index=2}
   const endpoint =
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent` +
     `?key=${encodeURIComponent(apiKey)}`
@@ -150,26 +192,24 @@ app.post(`${PREFIX}/chat`, async (c) => {
   return c.json({ text })
 })
 
-
-app.post(`${PREFIX}/meals`, async (c) => {
+app.post('/meals', async (c) => {
   const userId = await getUserId(c.req)
   if (!userId) return c.json({ error: 'Unauthorized' }, 401)
-  
+
   const meal = await c.req.json()
   const id = crypto.randomUUID()
   const timestamp = new Date().toISOString()
-  
+
   await kv.set(`meal:${userId}:${id}`, { ...meal, id, timestamp })
   return c.json({ success: true, id })
 })
 
-app.post(`${PREFIX}/cravings/help`, async (c) => {
+app.post('/cravings/help', async (c) => {
   const { type } = await c.req.json()
-  // Mock AI logic for craving options
   const options = [
-    { title: "Volume & Fiber", desc: `Pair your ${type} craving with fruit.` },
-    { title: "Mindful Enjoyment", desc: "Savor a small portion slowly." },
-    { title: "Redirection", desc: "Try a warm tea and wait 10 minutes." }
+    { title: 'Volume & Fiber', desc: `Pair your ${type} craving with fruit.` },
+    { title: 'Mindful Enjoyment', desc: 'Savor a small portion slowly.' },
+    { title: 'Redirection', desc: 'Try a warm tea and wait 10 minutes.' },
   ]
   return c.json({ options })
 })

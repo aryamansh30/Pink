@@ -3,12 +3,13 @@ import { projectId, publicAnonKey } from './supabase/info';
 export type ChatbotMessage = { role: 'user' | 'ai'; text: string };
 
 export async function callChatbot(
-  payload: { messages: { role: 'user' | 'ai'; text: string }[]; system?: string; model?: string },
+  payload: { messages: { role: 'user' | 'ai'; text: string }[]; system?: string; model?: string; temperature?: number; maxOutputTokens?: number },
   token?: string
 ) {
-  // IMPORTANT: endpoint is just '/chat'
+  // IMPORTANT: your server route is `${PREFIX}/chat`
   return api.post('/chat', payload, token) as Promise<{ text: string }>;
 }
+
 
 
 const BASE_URL = `https://${projectId}.supabase.co/functions/v1/make-server-49c1fd0b`;
