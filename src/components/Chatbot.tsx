@@ -23,6 +23,7 @@ export const Chatbot = () => {
     <>
       {/* FAB */}
       <button 
+        id="assistant-fab"
         onClick={() => setIsOpen(true)}
         className="fixed bottom-24 right-6 w-14 h-14 bg-[#B9CBD9] text-white rounded-full flex items-center justify-center shadow-lg shadow-[#B9CBD9]/30 z-[60] active:scale-90 transition-transform"
       >

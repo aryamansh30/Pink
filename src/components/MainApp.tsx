@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppProvider, useAppContext } from '../context/AppContext';
 import { BottomNav } from './BottomNav';
 import { NourishToggle } from './NourishToggle';
@@ -15,10 +15,21 @@ const AppContent = () => {
   const { state } = useAppContext();
   const [activeTab, setActiveTab] = useState('today');
   const [giveUpModalOpen, setGiveUpModalOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  React.useEffect(() => {
+    console.log("chatOpen:", chatOpen);
+  }, [chatOpen]);
+
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'today': return <TodayView onOpenGiveUp={() => setGiveUpModalOpen(true)} />;
+      case 'today':
+        return (
+          <TodayView
+            onOpenGiveUp={() => setGiveUpModalOpen(true)}
+            onOpenChat={() => setChatOpen(true)}
+          />
+        );
       case 'log': return <LogView />;
       case 'cravings': return <CravingsView />;
       case 'mind': return (
@@ -30,7 +41,7 @@ const AppContent = () => {
           <p className="text-[#6C6662] text-sm font-medium leading-relaxed">
             A quiet space for grounding exercises and gentle meditation is blooming soon.
           </p>
-          <button 
+          <button
             onClick={() => setActiveTab('today')}
             className="bg-[#8BADC4] text-white px-8 py-3.5 rounded-full font-bold shadow-lg shadow-[#8BADC4]/30"
           >
@@ -39,14 +50,16 @@ const AppContent = () => {
         </div>
       );
       case 'learn': return <LearnView />;
-      default: return <TodayView onOpenGiveUp={() => setGiveUpModalOpen(true)} />;
+      default:
+        return null;
+
     }
   };
 
   return (
     <div className={`min-h-screen bg-[#EAE7E2] font-sans text-[#2E2B2A] overflow-x-hidden selection:bg-[#B9CBD9]/30`}>
       <Toaster position="top-center" richColors />
-      
+
       {/* Utility Bar (Conditional) */}
       <header className="px-6 py-4 flex justify-between items-center relative z-50">
         <div className="flex items-center gap-2">
@@ -69,13 +82,14 @@ const AppContent = () => {
       </main>
 
       {/* Give Up Modal */}
-      <GiveUpModal 
-        isOpen={giveUpModalOpen} 
-        onClose={() => setGiveUpModalOpen(false)} 
+      <GiveUpModal
+        isOpen={giveUpModalOpen}
+        onClose={() => setGiveUpModalOpen(false)}
       />
 
       {/* Global Chatbot */}
-      <Chatbot />
+      {<Chatbot open={chatOpen} onClose={() => setChatOpen(false)} />}
+
 
       {/* Bottom Navigation */}
       <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />

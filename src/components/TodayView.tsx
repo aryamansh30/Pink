@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
-import { 
-  Sparkles, 
-  ArrowRight, 
-  Heart, 
-  AlertCircle, 
-  Play, 
-  Search, 
-  ChevronRight, 
+import {
+  Sparkles,
+  ArrowRight,
+  Heart,
+  AlertCircle,
+  Play,
+  Search,
+  ChevronRight,
   PlayCircle,
   Calendar,
   User,
@@ -23,7 +23,13 @@ const RESOURCES = [
   { id: 2, title: 'The Plate Method Guide', category: 'Nutrition', time: '8 min', img: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&q=80&w=400', color: 'bg-[#B9CBD9]' },
 ];
 
-export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
+export const TodayView = ({
+  onOpenGiveUp,
+  onOpenChat,
+}: {
+  onOpenGiveUp: () => void;
+  onOpenChat: () => void;
+}) => {
   const { state } = useAppContext();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [showCheckInModal, setShowCheckInModal] = useState(false);
@@ -66,9 +72,8 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
             <button
               key={d.date}
               onClick={() => setSelectedDay(d.date)}
-              className={`min-w-[44px] h-[64px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-all ${
-                d.isToday ? 'border-2 border-[#B9CBD9] bg-[#B9CBD9]/5' : 'border border-transparent'
-              } ${d.isTracked ? 'bg-[#FCC9C5]/10 shadow-sm shadow-[#FCC9C5]/20' : 'bg-transparent'}`}
+              className={`min-w-[44px] h-[64px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-all ${d.isToday ? 'border-2 border-[#B9CBD9] bg-[#B9CBD9]/5' : 'border border-transparent'
+                } ${d.isTracked ? 'bg-[#FCC9C5]/10 shadow-sm shadow-[#FCC9C5]/20' : 'bg-transparent'}`}
             >
               <span className={`text-[10px] font-black uppercase ${d.isTracked ? 'text-[#FCC9C5]' : 'text-gray-400'}`}>
                 {d.label}
@@ -128,7 +133,7 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
               </div>
             </div>
             <div className="space-y-2.5">
-              <button 
+              <button
                 onClick={() => setShowCheckInModal(true)}
                 className="w-full bg-[#A2D9A1] text-white py-3.5 rounded-2xl font-bold text-sm shadow-md shadow-[#A2D9A1]/20 active:scale-95 transition-transform"
               >
@@ -138,7 +143,7 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
                 <button className="flex-1 bg-white border border-[#D9D3CC] text-[#2E2B2A] py-3 rounded-2xl font-bold text-sm active:scale-95 transition-transform">
                   Talk to assistant
                 </button>
-                <button 
+                <button
                   onClick={() => setCalorieCheckInDismissed(true)}
                   className="flex-1 bg-white border border-[#D9D3CC] text-[#6C6662] py-3 rounded-2xl font-bold text-sm active:scale-95 transition-transform"
                 >
@@ -153,7 +158,7 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
       {/* 3) Track your mood Insight Section */}
       <section className="space-y-5">
         <h3 className="font-bold text-xl px-2 text-[#333333]">Track your mood</h3>
-        
+
         {/* Dynamic Insight Card */}
         <div className="bg-white p-7 rounded-[32px] border-2 border-[#FCC9C5]/20 shadow-lg shadow-[#FCC9C5]/5 relative overflow-hidden">
           <div className="absolute top-0 left-0 w-2 h-full bg-[#FCC9C5]" />
@@ -186,7 +191,7 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
       {/* 4) My Diary Section + Stats */}
       <section className="space-y-5">
         <h3 className="font-bold text-xl px-2 text-[#333333]">My Diary</h3>
-        
+
         {/* Stats Module */}
         <div className="bg-white p-7 rounded-[32px] shadow-sm border border-[#EAE7E2]/50 space-y-6">
           <div className="flex justify-between items-center">
@@ -223,7 +228,7 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
         <div className="flex justify-between items-center px-2">
           <h3 className="font-bold text-xl text-[#333333]">Learn & Resources</h3>
         </div>
-        
+
         {/* Latest Lessons */}
         <div className="flex gap-5 overflow-x-auto px-2 pb-2 scrollbar-hide -mx-6 pl-8">
           {RESOURCES.map(res => (
@@ -245,20 +250,39 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
         <div className="px-2">
           <div className="bg-[#B9CBD9]/10 p-6 rounded-[28px] border border-dashed border-[#B9CBD9]/30 flex flex-col items-center text-center gap-3">
             <p className="text-sm font-bold text-gray-600">Want a specific question answered?</p>
-            <button className="text-[#B9CBD9] font-black uppercase tracking-widest text-xs flex items-center gap-2">
+            <button
+              onClick={() => {
+                const fab = document.getElementById('assistant-fab') as HTMLButtonElement | null;
+                fab?.click();
+              }}
+              className="bg-[#8BADC4] text-white px-6 py-2.5 rounded-full font-black uppercase tracking-widest text-xs flex items-center gap-2 shadow-md shadow-[#8BADC4]/30 active:scale-95 transition-transform"
+            >
               Ask the assistant <ArrowRight size={14} />
             </button>
+
+
           </div>
         </div>
       </section>
 
       {/* Give Up Button */}
       <div className="px-2">
-        <button 
+        <button
           onClick={onOpenGiveUp}
-          className="w-full bg-[#FCC9C5]/10 text-[#FCC9C5] py-5 rounded-[28px] flex items-center justify-center gap-2 font-black uppercase tracking-widest text-xs border border-[#FCC9C5]/20 active:scale-95 transition-transform"
+          className="
+    w-full py-5 rounded-[28px]
+    flex items-center justify-center gap-2
+
+    bg-[#F7D6D9]
+    text-[#6E3A40]
+
+    font-black uppercase tracking-widest text-xs
+    shadow-sm
+    active:scale-95 transition-transform
+  "
+
         >
-          <AlertCircle size={18} />
+          <AlertCircle size={18} className="opacity-75" />
           I'm about to give up
         </button>
       </div>
@@ -287,7 +311,7 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
                     {new Date(selectedDay).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
                   </p>
                 </div>
-                <button 
+                <button
                   onClick={() => setSelectedDay(null)}
                   className="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center text-gray-400"
                 >
@@ -364,7 +388,7 @@ export const TodayView = ({ onOpenGiveUp }: { onOpenGiveUp: () => void }) => {
                   <h3 className="text-2xl font-bold text-[#2E2B2A]">Quick Check-In</h3>
                   <p className="text-[#6C6662] text-sm mt-1">How are you feeling right now?</p>
                 </div>
-                <button 
+                <button
                   onClick={() => setShowCheckInModal(false)}
                   className="w-9 h-9 bg-[#F7F4F0] rounded-full flex items-center justify-center text-[#9A928C]"
                 >
